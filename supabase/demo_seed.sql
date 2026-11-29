@@ -5,9 +5,9 @@
 -- Telugu staff names
 update public.staff_profiles p set full_name = v.n
 from auth.users u, (values
- ('manager','Srinivas Reddy'),('supervisor','Padmavathi Naidu'),
- ('staff1','Ravi Teja'),('staff2','Sravani Devi'),('staff3','Anusha Chowdary'),('staff4','Venkatesh Goud'),
- ('staff5','Harika Rao'),('staff6','Karthik Varma'),('staff7','Bhavani Sastry'),('staff8','Sai Kiran')) v(u,n)
+ ('srinivas','Srinivas Reddy'),('padmavathi','Padmavathi Naidu'),
+ ('ravi','Ravi Teja'),('sravani','Sravani Devi'),('anusha','Anusha Chowdary'),('venkatesh','Venkatesh Goud'),
+ ('harika','Harika Rao'),('karthik','Karthik Varma'),('bhavani','Bhavani Sastry'),('sai','Sai Kiran')) v(u,n)
 where u.id = p.id and u.email = v.u || '@hotel.demo';
 
 delete from public.requests;
@@ -31,16 +31,16 @@ select sv.id, sv.name_en, c.name_en, x.room, x.notes, 'seed-' || x.n, x.status, 
   x.rating, x.cmt,
   case when x.rating is not null then now() - x.done * interval '1 minute' + interval '2 minutes' end
 from (values
- (1, 2,'204','Two extra please',                300,'Completed','staff2',296,290,5,'Very quick, thank you!'),
- (2,11,'310','AC making a noise',               280,'Completed','staff1',270,230,3,'Took a while but works now.'),
- (3, 6,'118','Idli and filter coffee',          240,'Completed','staff5',235,215,4,'Hot and tasty.'),
- (4,20,'402','Five items',                      200,'Completed','staff7',190,150,null,null),
- (5, 4,'215',null,                              150,'Completed','staff3',140,120,4,'Good, slightly late.'),
- (6,15,'507','Wi-Fi keeps disconnecting',        90,'Completed','staff4', 80, 72,5,'Fixed fast.'),
- (7,13,'305','Water leaking under the sink',     75,'In Progress','staff8',20,null,null,null),
+ (1, 2,'204','Two extra please',                300,'Completed','sravani',296,290,5,'Very quick, thank you!'),
+ (2,11,'310','AC making a noise',               280,'Completed','ravi',270,230,3,'Took a while but works now.'),
+ (3, 6,'118','Idli and filter coffee',          240,'Completed','harika',235,215,4,'Hot and tasty.'),
+ (4,20,'402','Five items',                      200,'Completed','bhavani',190,150,null,null),
+ (5, 4,'215',null,                              150,'Completed','anusha',140,120,4,'Good, slightly late.'),
+ (6,15,'507','Wi-Fi keeps disconnecting',        90,'Completed','venkatesh', 80, 72,5,'Fixed fast.'),
+ (7,13,'305','Water leaking under the sink',     75,'In Progress','sai',20,null,null,null),
  (8, 5,'112',null,                               60,'Open',null,null,null,null,null),
- (9, 9,'221','Two cups, less sugar',             40,'Open','staff5',null,null,null,null),
- (10,21,'408','Two shirts',                      20,'In Progress','staff7',10,null,null,null),
+ (9, 9,'221','Two cups, less sugar',             40,'Open','harika',null,null,null,null),
+ (10,21,'408','Two shirts',                      20,'In Progress','bhavani',10,null,null,null),
  (11,14,'118','Bathroom light flickers',         10,'Open',null,null,null,null,null),
  (12, 7,'302','Veg thali, no onion',              6,'Open',null,null,null,null,null),
  (13,22,'209','One saree, one suit',              4,'Open',null,null,null,null,null),

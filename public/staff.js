@@ -20,11 +20,19 @@ function showLogin(msg) {
   $("#lf").onsubmit = async e => {
     e.preventDefault();
     let em = $("#em").value.trim().toLowerCase();
+    em = em.trim().toLowerCase();
     if (!em.includes("@")) em += "@hotel.demo";
     const { error } = await sb.auth.signInWithPassword({ email: em, password: $("#pw").value });
     if (error) return showLogin("Wrong username or password.");
     boot();
   };
+}
+
+// Each kind of login gets its own colours so it is obvious who is signed in.
+function themeFor(p) {
+  if (p.role === "manager") return "manager";
+  if (p.role === "supervisor") return "supervisor";
+  return { "Housekeeping": "housekeeping", "Maintenance": "maintenance", "Food and Beverage": "fnb", "Front Office": "frontoffice", "Laundry": "laundry" }[p.department] || "manager";
 }
 
 async function boot() {
@@ -37,9 +45,10 @@ async function boot() {
     return showLogin("This account does not have staff access.");
   }
   ST.me = prof;
+  document.body.dataset.theme = themeFor(prof);
   $("#who").textContent = `${prof.full_name} · ${prof.department || ""} ${prof.role}`;
   $("#outBtn").classList.remove("hide");
-  $("#outBtn").onclick = async () => { await sb.auth.signOut(); ST.me = null; ST.rid++; showLogin(); };
+  $("#outBtn").onclick = async () => { await sb.auth.signOut(); ST.me = null; ST.rid++; delete document.body.dataset.theme; showLogin(); };
   const { data: sl } = await sb.from("staff_profiles").select("id,full_name,role,department").eq("active", true).order("full_name");
   ST.staff = sl || [];
   ST.tab = "queue";
