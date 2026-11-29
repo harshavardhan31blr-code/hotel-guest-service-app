@@ -6,6 +6,8 @@
 <title>Room Welcome Cards</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="fonts.css">
+<link rel="preload" href="fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,6 +24,7 @@
     <p class="row"><button class="btn" id="gen">Generate cards</button><button class="btn gold" id="print">Print</button>
     <span class="muted">Tip: after deploying, open this page on your live Netlify address so the QR codes point to it.</span></p>
   </div>
+  <div class="card noprint hide" id="warn" style="border-left:6px solid var(--bad)"></div>
   <div class="cards" id="cards"></div>
 </main>
 <script src="vendor/qrcode.js"></script>
@@ -51,6 +54,9 @@
   function build() {
     const base = $("#base").value.trim().replace(/\/+$/, "");
     const rooms = parseRooms($("#rooms").value);
+    const local = /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])|^file:/i.test(base) || !base;
+    $("#warn").classList.toggle("hide", !local);
+    $("#warn").innerHTML = "<b>Check the address.</b> These QR codes point to <code>" + esc(base || "(empty)") + "</code>, which guests' phones cannot open. Open this page on your live Netlify address (or type it in the box above) before printing.";
     $("#cards").innerHTML = rooms.map(r => `<div class="wcard">
       <h3>Welcome to ${esc(window.APP_CONFIG.HOTEL_NAME)}</h3>
       <div class="room">Room ${esc(r)}</div>

@@ -39,7 +39,7 @@ async function boot() {
   ST.me = prof;
   $("#who").textContent = `${prof.full_name} · ${prof.department || ""} ${prof.role}`;
   $("#outBtn").classList.remove("hide");
-  $("#outBtn").onclick = async () => { await sb.auth.signOut(); ST.me = null; showLogin(); };
+  $("#outBtn").onclick = async () => { await sb.auth.signOut(); ST.me = null; ST.rid++; showLogin(); };
   const { data: sl } = await sb.from("staff_profiles").select("id,full_name,role,department").eq("active", true).order("full_name");
   ST.staff = sl || [];
   ST.tab = "queue";
@@ -65,6 +65,7 @@ async function render() {
 }
 
 function reqCard(r) {
+  if (!ST.me) return "";
   const overdue = r.status !== "Completed" && new Date(r.due_at) < new Date();
   const assignee = ST.staff.find(s => s.id === r.assigned_to);
   let actions = "";
@@ -72,14 +73,18 @@ function reqCard(r) {
   if (r.status === "Open" && (!r.assigned_to || mine || canAssign())) actions += `<button class="btn sm" data-start="${r.id}">Start</button>`;
   if (r.status === "In Progress" && (mine || canAssign())) actions += `<button class="btn sm ok" data-done="${r.id}">Complete</button>`;
   if (canAssign() && r.status !== "Completed") {
-    actions += `<select data-assign="${r.id}" style="width:auto"><option value="">Assign to...</option>` +
-      ST.staff.map(s => `<option value="${s.id}" ${s.id === r.assigned_to ? "selected" : ""}>${esc(staffLabel(s))}</option>`).join("") + `</select>`;
+    const sug = ST.staff.filter(x => x.department === r.category_name);
+    const rest = ST.staff.filter(x => x.department !== r.category_name);
+    const opt = x => `<option value="${x.id}" ${x.id === r.assigned_to ? "selected" : ""}>${esc(staffLabel(x))}</option>`;
+    actions += `<div class="assignbox"><label for="as${r.id}">Assign to</label><select id="as${r.id}" data-assign="${r.id}"><option value="">Choose a staff member...</option>` +
+      (sug.length ? `<optgroup label="Suggested: ${esc(r.category_name)} team">${sug.map(opt).join("")}</optgroup>` : "") +
+      `<optgroup label="${sug.length ? "Everyone else" : "All staff"}">${rest.map(opt).join("")}</optgroup></select></div>`;
   }
   const badges = `<span class="status s-${r.status.replace(" ", "")}">${r.status}</span>` +
     (overdue ? ` <span class="status overdue">Overdue ${minutesBetween(r.due_at, new Date())} min</span>` : "") +
     (r.status === "Completed" && r.is_late ? ` <span class="status late">Late completion</span>` : "");
   return `<div class="card req ${overdue ? "over" : ""}">
-    <div class="row between"><b>${esc(r.request_no)} · Room ${esc(r.room_no)} · ${esc(r.service_name)}</b><span>${badges}</span></div>
+    <div class="row between"><b class="title">${esc(r.request_no)} · Room ${esc(r.room_no)} · ${esc(r.service_name)}</b><span>${badges}</span></div>
     <div class="muted">${esc(r.category_name)} · raised ${fmtTime(r.created_at)} (${ago(r.created_at)}) · target ${r.target_minutes} min, due ${fmtTime(r.due_at)}</div>
     ${r.notes ? `<div>“${esc(r.notes)}”</div>` : ""}
     <div class="muted">Assigned to: ${assignee ? esc(staffLabel(assignee)) : "nobody yet"}
@@ -111,9 +116,9 @@ async function paneQueue(quiet) {
   if (rid !== ST.rid) return;
   if (error) return toast(error.message, true);
   const pills = [["active", "All active"], ["Open", "Open"], ["In Progress", "In progress"], ["done", "Completed"]];
-  $("#pane").innerHTML = `<div class="row" style="margin-bottom:10px">${pills.map(([k, l]) => `<button class="chip ${f === k ? "on" : ""}" style="${f === k ? "" : "background:#e8e4d9;color:#333"}" data-f="${k}">${l}</button>`).join("")}
+  $("#pane").innerHTML = `<div class="row" style="margin-bottom:10px">${pills.map(([k, l]) => `<button class="pill ${f === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}
     <button class="btn sm ghost" id="refQ">Refresh</button><span class="muted">${f === "done" ? "Latest 50, newest first" : "Oldest first"} · ${data.length} request(s) · updated ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span></div>
-    ${data.map(reqCard).join("") || `<div class="card muted">Nothing here.</div>`}`;
+    ${data.length ? `<div class="reqlist">${data.map(reqCard).join("")}</div>` : `<div class="card muted">Nothing here.</div>`}`;
   $$("[data-f]").forEach(b => b.onclick = () => { ST.filter = b.dataset.f; paneQueue(); });
   $("#refQ").onclick = () => paneQueue();
   wireReqActions();
@@ -121,11 +126,12 @@ async function paneQueue(quiet) {
 
 async function paneMine() {
   const rid = ST.rid;
+  if (!ST.me) return;
   const { data, error } = await sb.from("requests").select(REQ_COLS).eq("assigned_to", ST.me.id).neq("status", "Completed").order("created_at", { ascending: true });
   if (rid !== ST.rid) return;
   if (error) return toast(error.message, true);
   $("#pane").innerHTML = `<div class="row between"><h2 style="margin:0">My tasks</h2><button class="btn sm ghost" id="refM">Refresh</button></div><div class="muted" style="margin:6px 0 8px">Only requests assigned to you appear here.</div>` +
-    (data.map(reqCard).join("") || `<div class="card muted">No tasks assigned to you.</div>`);
+    (data.length ? `<div class="reqlist">${data.map(reqCard).join("")}</div>` : `<div class="card muted">No tasks assigned to you.</div>`);
   $("#refM").onclick = () => paneMine();
   wireReqActions();
 }
@@ -140,11 +146,11 @@ async function paneLost() {
     <div style="flex:1;min-width:140px"><label>Date found</label><input id="liDate" type="date" value="${todayIST()}"></div></div>
     <label>Description</label><input id="liDesc" maxlength="200" placeholder="Black wallet, phone charger...">
     <p><button class="btn" id="liAdd">Save item</button></p></div>
-    <table><thead><tr><th>Room</th><th>Found</th><th>Description</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Room</th><th>Found</th><th>Description</th><th>Status</th><th></th></tr></thead><tbody>
     ${data.map(i => `<tr><td>${esc(i.room_no)}</td><td>${esc(i.found_date)}</td><td>${esc(i.description)}</td>
       <td><span class="status ${i.status === "Returned" ? "s-Completed" : "s-Open"}">${i.status}</span>${i.returned_to ? `<div class="muted">to ${esc(i.returned_to)}, ${fmtTime(i.returned_at)}</div>` : ""}</td>
       <td>${i.status === "Found" ? `<button class="btn sm ok" data-ret="${i.id}">Mark returned</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No items logged.</td></tr>`}
-    </tbody></table>`;
+    </tbody></table></div>`;
   $("#liAdd").onclick = async () => {
     const room = $("#liRoom").value.trim().toUpperCase(), desc = $("#liDesc").value.trim();
     if (!room || !desc) return toast("Room and description are required", true);
@@ -189,9 +195,9 @@ async function paneReport() {
       <div class="kpi"><b>${m(r.avg_response_minutes)}</b>Avg response time (min)</div>
       <div class="kpi"><b>${m(r.avg_rating)}</b>Average rating</div></div>
       <h2>Average rating per service category</h2>
-      <table><thead><tr><th>Category</th><th>Requests</th><th>Rated</th><th>Avg rating</th></tr></thead><tbody>
+      <div class="tablewrap"><table><thead><tr><th>Category</th><th>Requests</th><th>Rated</th><th>Avg rating</th></tr></thead><tbody>
       ${r.by_category.map(c => `<tr><td>${esc(c.category)}</td><td>${c.requests}</td><td>${c.rated}</td><td>${c.avg_rating === null ? "no ratings" : `<span class="stars">${stars(Math.round(c.avg_rating))}</span> ${c.avg_rating}`}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No requests on this day.</td></tr>`}
-      </tbody></table>`;
+      </tbody></table></div>`;
   };
   $("#rgo").onclick = run; run();
 }
@@ -209,12 +215,12 @@ async function paneCatalogue() {
       <div style="flex:1;min-width:90px"><label>Target (min)</label><input id="nMin" type="number" min="1" value="30"></div></div>
       <p><button class="btn" id="nAdd">Add service</button></p></div>
     <p class="muted">${s.data.length} services. Changes apply to new requests only: requests already raised keep the target time they were given.</p>
-    <table><thead><tr><th>Category</th><th>English</th><th>Hindi</th><th>Target</th><th>Active</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Category</th><th>English</th><th>Hindi</th><th>Target</th><th>Active</th><th></th></tr></thead><tbody>
     ${s.data.map(x => `<tr data-row="${x.id}"><td><select data-f="category_id">${catOpts(x.category_id)}</select></td>
       <td><input data-f="name_en" value="${esc(x.name_en)}"></td><td><input data-f="name_hi" value="${esc(x.name_hi)}"></td>
       <td><input data-f="target_minutes" type="number" min="1" value="${x.target_minutes}" style="width:80px"></td>
       <td><input data-f="active" type="checkbox" ${x.active ? "checked" : ""} style="width:auto"></td>
-      <td><button class="btn sm" data-save="${x.id}">Save</button></td></tr>`).join("")}</tbody></table>`;
+      <td><button class="btn sm" data-save="${x.id}">Save</button></td></tr>`).join("")}</tbody></table></div>`;
   $("#nAdd").onclick = async () => {
     const row = { name_en: $("#nEn").value.trim(), name_hi: $("#nHi").value.trim(), category_id: +$("#nCat").value, target_minutes: +$("#nMin").value };
     if (!row.name_en || !row.name_hi || !(row.target_minutes > 0)) return toast("English name, Hindi name and target time are required", true);
@@ -243,13 +249,13 @@ async function paneOffers() {
     <label>Title</label><input id="oT" maxlength="80"><label>Description</label><textarea id="oD" maxlength="300"></textarea>
     <div class="row"><div style="flex:1"><label>Shown from</label><input id="oF" type="date" value="${today}"></div><div style="flex:1"><label>Hidden after</label><input id="oU" type="date"></div></div>
     <p><button class="btn" id="oAdd">Publish offer</button></p></div>
-    <table><thead><tr><th>Offer</th><th>From</th><th>Until</th><th>State</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Offer</th><th>From</th><th>Until</th><th>State</th><th></th></tr></thead><tbody>
     ${data.map(o => {
       const live = o.active && o.valid_from <= today && today <= o.valid_to;
       return `<tr><td><b>${esc(o.title)}</b><div class="muted">${esc(o.description)}</div></td><td>${o.valid_from}</td><td>${o.valid_to}</td>
       <td><span class="status ${live ? "s-Completed" : "s-Open"}">${live ? "Showing" : o.valid_to < today ? "Expired" : o.active ? "Scheduled" : "Hidden"}</span></td>
       <td><button class="btn sm ghost" data-tog="${o.id}" data-act="${o.active}">${o.active ? "Hide" : "Show"}</button></td></tr>`;
-    }).join("")}</tbody></table>`;
+    }).join("")}</tbody></table></div>`;
   $("#oAdd").onclick = async () => {
     const row = { title: $("#oT").value.trim(), description: $("#oD").value.trim(), valid_from: $("#oF").value, valid_to: $("#oU").value };
     if (!row.title || !row.description || !row.valid_from || !row.valid_to) return toast("All fields are required", true);

@@ -307,9 +307,9 @@ update public.services set target_minutes=5 where id=16; -- wake-up call
 
 -- Staff departments
 update public.staff_profiles set department='Front Office' where role='manager';
-update public.staff_profiles set full_name='Ravi Kumar',   department='Housekeeping' where role='supervisor';
-update public.staff_profiles set full_name='Joseph Mathew', department='Maintenance'  where id=(select id from auth.users where email='staff1@hotel.demo');
-update public.staff_profiles set full_name='Sunita Rao',    department='Housekeeping' where id=(select id from auth.users where email='staff2@hotel.demo');
+update public.staff_profiles set full_name='Padmavathi Naidu',   department='Housekeeping' where role='supervisor';
+update public.staff_profiles set full_name='Ravi Teja', department='Maintenance'  where id=(select id from auth.users where email='staff1@hotel.demo');
+update public.staff_profiles set full_name='Sravani Devi',    department='Housekeeping' where id=(select id from auth.users where email='staff2@hotel.demo');
 
 -- US02: a double tap on Send returns the same request instead of creating a duplicate
 create or replace function public.guest_submit_request(p_token text, p_service_id int, p_room text, p_notes text default null)
@@ -389,7 +389,7 @@ begin
   return out;
 end $$;
 
-update public.staff_profiles set full_name='Meera Nair' where role='manager';
+update public.staff_profiles set full_name='Srinivas Reddy' where role='manager';
 
 
 -- =====================================================================
@@ -423,3 +423,17 @@ begin
   return jsonb_build_object('id', r.id, 'request_no', r.request_no, 'status', r.status, 'service_name', r.service_name,
                             'room_no', r.room_no, 'target_minutes', r.target_minutes, 'created_at', r.created_at, 'duplicate', false);
 end $$;
+
+
+-- ===== Migration 4: guest can correct the room on a still-Open request =====
+create or replace function public.guest_change_request_room(p_token text, p_request_id uuid, p_room text)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare room text := upper(btrim(coalesce(p_room,'')));
+begin
+  if room !~ '^[A-Z0-9-]{1,8}$' then raise exception 'Please enter a valid room number'; end if;
+  update public.requests set room_no = room
+   where id = p_request_id and guest_token = p_token and status = 'Open';
+  if not found then raise exception 'The room can only be changed while the request is still Open'; end if;
+end $$;
+revoke all on function public.guest_change_request_room(text, uuid, text) from public;
+grant execute on function public.guest_change_request_room(text, uuid, text) to anon, authenticated;

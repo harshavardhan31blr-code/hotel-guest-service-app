@@ -3,5 +3,5 @@
 window.APP_CONFIG = {
   SUPABASE_URL: "https://hokpipehkeonlcdsezul.supabase.co",
   SUPABASE_KEY: "sb_publishable_ARtrN6TgzfcWl9QAbZSdRQ_LzFZNjcs",
-  HOTEL_NAME: "Grand Residency"
+  HOTEL_NAME: "Serenity Inn"
 };
