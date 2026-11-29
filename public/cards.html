@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room Welcome Cards</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Room welcome cards<small>Print one card per room</small></h1>
+  <a class="chip" href="staff.html" style="text-decoration:none">Back to dashboard</a>
+</header>
+<main class="wide">
+  <div class="card noprint">
+    <label for="rooms">Rooms (numbers, ranges and commas, e.g. 101-110, 201, 202)</label>
+    <input id="rooms" value="101-106">
+    <label for="base">App address printed in the QR code</label>
+    <input id="base">
+    <p class="row"><button class="btn" id="gen">Generate cards</button><button class="btn gold" id="print">Print</button>
+    <span class="muted">Tip: after deploying, open this page on your live Netlify address so the QR codes point to it.</span></p>
+  </div>
+  <div class="cards" id="cards"></div>
+</main>
+<script src="vendor/qrcode.js"></script>
+<script src="config.js"></script>
+<script>
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  $("#base").value = location.origin;
+
+  function parseRooms(txt) {
+    const out = [];
+    txt.split(",").forEach(part => {
+      const p = part.trim().toUpperCase();
+      const m = p.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (m) { for (let i = +m[1]; i <= +m[2] && out.length < 500; i++) out.push(String(i)); }
+      else if (/^[A-Z0-9-]{1,8}$/.test(p)) out.push(p);
+    });
+    return [...new Set(out)];
+  }
+
+  function qrSvg(url) {
+    const qr = qrcode(0, "M");
+    qr.addData(url); qr.make();
+    return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  }
+
+  function build() {
+    const base = $("#base").value.trim().replace(/\/+$/, "");
+    const rooms = parseRooms($("#rooms").value);
+    $("#cards").innerHTML = rooms.map(r => `<div class="wcard">
+      <h3>Welcome to ${esc(window.APP_CONFIG.HOTEL_NAME)}</h3>
+      <div class="room">Room ${esc(r)}</div>
+      ${qrSvg(base + "/?room=" + encodeURIComponent(r))}
+      <ol><li>Scan this code.</li><li>Pick a service.</li><li>Tap Send.</li><li>Track it under My Requests.</li></ol>
+    </div>`).join("") || "<p class='muted'>Enter at least one valid room.</p>";
+  }
+  $("#gen").onclick = build;
+  $("#print").onclick = () => { build(); window.print(); };
+  build();
+</script>
+</body>
+</html>

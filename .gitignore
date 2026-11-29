@@ -1,0 +1,4 @@
+# Keeps your demo logins off GitHub
+DEMO_GUIDE.md
+node_modules/
+.DS_Store
